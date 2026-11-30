@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "../../../../lib/supabaseAdmin";
 import { sendPosPush } from "../../../../lib/sendPosPush";
+import { isTuesdayInTurkey } from "../../../../lib/onlineSchedule";
 
 type RequestedItem = {
   menuItemId: number;
@@ -407,17 +408,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const isClosedWeekday = isTuesdayInTurkey();
     if (
       settings.auto_schedule_enabled &&
-      !insideSchedule(settings.open_time, settings.close_time)
+      (isClosedWeekday ||
+        !insideSchedule(settings.open_time, settings.close_time))
     ) {
       return NextResponse.json(
         {
           ok: false,
-          error: `Online sipariş saatlerimiz ${settings.open_time.slice(
-            0,
-            5
-          )}–${settings.close_time.slice(0, 5)}.`,
+          error: isClosedWeekday
+            ? language === "en"
+              ? "We are closed on Tuesdays."
+              : language === "ru"
+                ? "По вторникам мы закрыты."
+                : "Salı günleri kapalıyız."
+            : `Online sipariş saatlerimiz ${settings.open_time.slice(
+                0,
+                5
+              )}–${settings.close_time.slice(0, 5)}.`,
         },
         { status: 409 }
       );

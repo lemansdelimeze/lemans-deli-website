@@ -2036,6 +2036,12 @@ await loadData();
                 </label>
               </div>
 
+              <p className="mt-3 text-xs text-black/60">
+                Haftalık online sipariş saatleri (Saat Kuralı açıkken): Pazartesi ve Çarşamba–Pazar{" "}
+                {onlineSettings.open_time.slice(0, 5)}–
+                {onlineSettings.close_time.slice(0, 5)}; Salı kapalı.
+              </p>
+
               <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                 <label className="text-xs font-semibold">
                   Hazırlık min. dk

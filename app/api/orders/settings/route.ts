@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../lib/supabaseAdmin";
+import { isTuesdayInTurkey } from "../../../../lib/onlineSchedule";
 
 type SettingsRow = {
   ordering_enabled: boolean;
@@ -64,9 +65,11 @@ export async function GET() {
     if (error) throw error;
 
     const settings = data as SettingsRow;
+    const isClosedWeekday = isTuesdayInTurkey();
     const scheduleOpen =
       !settings.auto_schedule_enabled ||
-      insideSchedule(settings.open_time, settings.close_time);
+      (!isClosedWeekday &&
+        insideSchedule(settings.open_time, settings.close_time));
 
     const acceptingOrders = settings.ordering_enabled && scheduleOpen;
 
@@ -75,9 +78,11 @@ export async function GET() {
     if (!settings.ordering_enabled) {
       reason = settings.closed_message || "Şu anda online sipariş alamıyoruz.";
     } else if (!scheduleOpen) {
-      reason = `Online sipariş saatlerimiz ${hhmm(settings.open_time)}–${hhmm(
-        settings.close_time
-      )}.`;
+      reason = isClosedWeekday
+        ? "Salı günleri kapalıyız."
+        : `Online sipariş saatlerimiz ${hhmm(settings.open_time)}–${hhmm(
+            settings.close_time
+          )}.`;
     } else if (!settings.pickup_enabled && !settings.delivery_enabled) {
       reason = "Şu anda Gel-Al ve Paket Servis siparişi kapalı.";
     }
