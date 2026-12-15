@@ -442,7 +442,7 @@ export async function POST(request: NextRequest) {
 
       const { data: existing, error: existingError } = await supabaseAdmin
         .from("pos_orders")
-        .select("id,status,payment_method")
+        .select("id,status,payment_method,subtotal")
         .eq("source", "trendyol")
         .eq("external_order_id", externalOrderId)
         .maybeSingle();
@@ -453,6 +453,15 @@ export async function POST(request: NextRequest) {
         const updates: Record<string, unknown> = {
           ...commonValues,
         };
+
+        // Keep open orders aligned with the discounted package total. Closed
+        // orders may already have an invoice and must retain their totals.
+        const packageTotal = Number(pkg.totalPrice);
+        if (existing.status === "open" && Number.isFinite(packageTotal) && packageTotal > 0) {
+          updates.total = packageTotal;
+          updates.channel_net_amount = packageTotal;
+          updates.discount_amount = Math.max(0, Math.round((Number(existing.subtotal || 0) - packageTotal) * 100) / 100);
+        }
 
         // POS'ta seçilmiş kapıda tahsilat yöntemini sonraki kanal senkronu silmesin.
         if (
@@ -503,16 +512,17 @@ export async function POST(request: NextRequest) {
         }
 
         const activeItemCount =
-          line.items?.filter((item) => !item.isCancelled).length || 1;
+          line.items ? line.items.filter((item) => !item.isCancelled).length : 1;
+        if (activeItemCount === 0) continue;
 
         rows.push({
           menu_item_id: menuItemId,
           product_name: line.name,
           quantity: activeItemCount,
-          unit_price: Number(line.unitSellingPrice || line.price || 0),
+          unit_price: Number(line.unitSellingPrice ?? line.price ?? 0),
           line_total:
             activeItemCount *
-            Number(line.unitSellingPrice || line.price || 0),
+            Number(line.unitSellingPrice ?? line.price ?? 0),
         });
       }
 
@@ -558,13 +568,13 @@ export async function POST(request: NextRequest) {
           order_type: "Paket",
           ...commonValues,
           subtotal,
-          discount_amount: sellerPromotionTotal,
-          total: Number(pkg.totalPrice || subtotal),
+          discount_amount: Math.max(0, Math.round((subtotal - Number(pkg.totalPrice ?? subtotal)) * 100) / 100),
+          total: Number(pkg.totalPrice ?? subtotal),
           status: posStatus,
           source: "trendyol",
           external_order_id: externalOrderId,
           restaurant_discount_amount: sellerPromotionTotal,
-          channel_net_amount: Number(pkg.totalPrice || subtotal),
+          channel_net_amount: Number(pkg.totalPrice ?? subtotal),
           invoice_type: null,
           invoice_status: "none",
           invoice_requested: false,
