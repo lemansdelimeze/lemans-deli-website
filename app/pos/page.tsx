@@ -2157,9 +2157,12 @@ await loadData();
                     yemeksepetiPayload?.delivery?.address?.deliveryInstructions ||
                     yemeksepetiPayload?.comments?.customerComment ||
                     null;
-                  const wantsCutlery = Boolean(
-                    deliveryInstruction && /çatal|bıçak|cutlery/i.test(deliveryInstruction)
-                  );
+                  // A mention such as "çatal bıçak istemiyorum" is not a request.
+                  const explicitCutleryRequest = (value: string | null | undefined) =>
+                    /^(?:lütfen\s+)?(?:çatal\s*(?:ve|\/|,)?\s*bıçak(?:\s+takımı)?\s+(?:istiyorum|gönderin|ekleyin)|servis\s+istiyorum)[.!\s]*$|^(?:please\s+include\s+cutlery|cutlery\s+requested)[.!\s]*$/iu.test(value?.trim() || "");
+                  const wantsCutlery = explicitCutleryRequest(deliveryInstruction);
+                  const webCutleryRequested = order.source === "web" &&
+                    (order.order_note || "").split("\n").includes("Servis istiyorum (çatal/bıçak)");
 
                   return (
                     <article
@@ -2242,6 +2245,9 @@ await loadData();
                             {wantsCutlery && <p>🍴 Çatal / bıçak istiyor</p>}
                           </div>
                         </div>
+                      )}
+                      {webCutleryRequested && (
+                        <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-sm font-bold text-amber-900">🍴 Servis istiyor</p>
                       )}
                       {order.source !== "yemeksepeti" && order.order_note && (
                         <p className="mt-2 whitespace-pre-line rounded-xl bg-amber-50 px-3 py-2 text-sm">
