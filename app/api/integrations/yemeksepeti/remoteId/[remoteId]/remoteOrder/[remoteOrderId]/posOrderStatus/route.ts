@@ -29,7 +29,8 @@ function verifyMiddlewareJwt(request: NextRequest): JwtCheck {
     if (header.alg !== "HS512" || payload.service !== "middleware") {
       return { valid: false, reason: "claims_invalid" };
     }
-    if (typeof payload.exp !== "number" || payload.exp <= Math.floor(Date.now() / 1000)) {
+    if (payload.exp !== undefined &&
+      (typeof payload.exp !== "number" || payload.exp <= Math.floor(Date.now() / 1000))) {
       return { valid: false, reason: "token_expired" };
     }
 
