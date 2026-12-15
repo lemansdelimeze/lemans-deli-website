@@ -14,6 +14,7 @@ type ClosedOrder = {
   invoice_tax_office?: string | null;
   source?: string | null;
   total: number | string | null;
+  external_payload?: unknown;
 };
 
 type LucaConfig = {
@@ -137,7 +138,36 @@ export function buildLucaArchiveInvoiceDraft(
   lines: InvoiceLine[]
 ): LucaArchiveDraft {
   const settings = config();
-  const validLines = groupedInvoiceLines(lines)
+  let invoiceLines = groupedInvoiceLines(lines);
+
+  // Allocate the discounted package total in kuruş across the invoice groups.
+  if (order.source === "trendyol") {
+    const target = Math.round(Number(order.total) * 100);
+    const amounts = invoiceLines.map((line) => Math.round(line.line_total * 100));
+    const sum = amounts.reduce((a, b) => a + b, 0);
+    const payload = order.external_payload && typeof order.external_payload === "object"
+      ? order.external_payload as { totalDeliveryPrice?: unknown; totalPrice?: unknown }
+      : null;
+    if (!settings.pricesIncludeVat || !Number.isSafeInteger(target) || target <= 0 ||
+        !Number.isSafeInteger(sum) || sum <= 0 || target > sum ||
+        payload?.totalPrice == null || Math.round(Number(payload.totalPrice) * 100) !== target ||
+        Number(payload?.totalDeliveryPrice || 0) > 0) {
+      throw new Error("Trendyol fatura tutarı doğrulanamadı. Sipariş toplamını, teslimat ücretini ve KDV ayarını kontrol edin.");
+    }
+    if (target !== sum) {
+      let allocated = 0;
+      let cumulative = 0;
+      invoiceLines = invoiceLines.map((line, index) => {
+        cumulative += amounts[index];
+        const next = Math.round(target * cumulative / sum);
+        const cents = next - allocated;
+        allocated = next;
+        return { ...line, line_total: cents / 100 };
+      }).filter((line) => line.line_total > 0);
+    }
+  }
+
+  const validLines = invoiceLines
     .map((line) => ({
       name: String(line.product_name || "Ürün").trim() || "Ürün",
       quantity: Number(line.quantity),
