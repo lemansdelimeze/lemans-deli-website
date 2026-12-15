@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import MemberPanelComponent from "../../components/MemberPanel";
 import ProductRow from "../../components/menu/ProductRow";
@@ -505,6 +505,7 @@ export default function MenuPage() {
   const { language, setLanguage } = useLanguage();
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
+  const mobileProductsRef = useRef<HTMLElement>(null);
 
   const [openCategoryId, setOpenCategoryId] =
     useState<number | null>(null);
@@ -1215,6 +1216,13 @@ export default function MenuPage() {
                       onClick={() => {
                         setOpenCategoryId(category.id);
                         setOpenProductId(null);
+                        requestAnimationFrame(() => {
+                          const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                          mobileProductsRef.current?.scrollIntoView({
+                            behavior: reducedMotion ? "auto" : "smooth",
+                            block: "start",
+                          });
+                        });
                       }}
                       aria-pressed={selected}
                       className={`min-h-[74px] rounded-2xl border px-3 py-3 text-left transition active:scale-[0.98] ${
@@ -1251,7 +1259,7 @@ export default function MenuPage() {
                 if (!selectedGroup) return null;
 
                 return (
-                  <section className="mt-4 overflow-hidden rounded-3xl border border-[#6e1f12]/12 bg-white/65 shadow-[0_8px_30px_rgba(110,31,18,0.04)]">
+                  <section ref={mobileProductsRef} className="mt-4 scroll-mt-4 overflow-hidden rounded-3xl border border-[#6e1f12]/12 bg-white/65 shadow-[0_8px_30px_rgba(110,31,18,0.04)]">
                     <div className="border-b border-[#6e1f12]/10 px-5 py-4">
                       <div className="flex items-center justify-between gap-3">
                         <h2
