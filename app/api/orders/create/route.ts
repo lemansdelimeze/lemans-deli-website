@@ -18,6 +18,7 @@ type CreateOrderBody = {
   phone?: string;
   address?: string;
   note?: string;
+  cutleryRequested?: boolean;
   website?: string;
   deliveryZoneId?: number | null;
   language?: "tr" | "en" | "ru";
@@ -392,7 +393,9 @@ export async function POST(request: NextRequest) {
       body.language === "en" || body.language === "ru" ? body.language : "tr";
     const phone = normalizePhone(cleanText(body.phone, 40));
     const address = cleanText(body.address, 500);
-    const note = cleanText(body.note, 500);
+    const customerNote = cleanText(body.note, 500);
+    const note = [customerNote, body.cutleryRequested === true ? "Servis istiyorum (çatal/bıçak)" : null]
+      .filter(Boolean).join("\n");
 
     const settings = await getOrderSettings();
 
