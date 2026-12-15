@@ -368,7 +368,10 @@ if (!jwt.valid) {
       numberValue(payload.price?.grandTotal) ||
       numberValue(payload.price?.totalNet) ||
       subtotal;
-    const acceptedOnPlatform = !payload.test && !payload.callbackUrls?.orderAcceptedUrl;
+    // In the indirect flow the vendor accepts on the platform before dispatch.
+    const acceptedOnPlatform = !payload.test && (
+      process.env.YEMEKSEPETI_ORDER_FLOW === "indirect" || !payload.callbackUrls?.orderAcceptedUrl
+    );
 
     const { data: order, error: orderError } = await supabaseAdmin
       .from("pos_orders")
