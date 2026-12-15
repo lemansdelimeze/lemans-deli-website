@@ -151,6 +151,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (body.stage === "accepted" && process.env.YEMEKSEPETI_ORDER_FLOW === "indirect") {
+      if (order.pos_stage === "new") {
+        const { error: updateError } = await supabase.from("pos_orders")
+          .update({ pos_stage: "accepted", external_status: "accepted" })
+          .eq("id", order.id);
+        if (updateError) throw updateError;
+      }
+      return NextResponse.json({ ok: true, stage: "accepted", alreadyAccepted: true });
+    }
+
     if (body.stage === "accepted" && order.pos_stage === "accepted") {
       return NextResponse.json({ ok: true, stage: "accepted", alreadyAccepted: true });
     }
