@@ -1817,7 +1817,9 @@ function CategoryProducts({
         return (
           <article
             key={item.id}
-            className="border-b border-[#6e1f12]/10 last:border-b-0"
+            className={`scroll-mt-4 border-b border-[#6e1f12]/10 last:border-b-0 ${
+              productOpen ? "bg-[#f5eee5] shadow-[inset_3px_0_0_#9b5748]" : ""
+            }`}
           >
             <ProductRow
               name={name}
@@ -1828,9 +1830,20 @@ function CategoryProducts({
               plantBased={item.dietary === "vegan" || item.dietary === "vegetarian"}
               price={item.price}
               open={productOpen}
-              onToggle={() =>
-                setOpenProductId(productOpen ? null : item.id)
-              }
+              onToggle={(event) => {
+                const article = event.currentTarget.closest("article");
+                setOpenProductId(productOpen ? null : item.id);
+                if (!productOpen && window.matchMedia("(max-width: 767px)").matches) {
+                  requestAnimationFrame(() => {
+                    if (!article) return;
+                    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    article.scrollIntoView({
+                      behavior: reducedMotion ? "auto" : "smooth",
+                      block: article.getBoundingClientRect().height > window.innerHeight - 32 ? "start" : "center",
+                    });
+                  });
+                }
+              }}
             />
 
 
