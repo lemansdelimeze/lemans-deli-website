@@ -136,6 +136,7 @@ const orderTexts = {
     phone: "Telefon",
     email: "E-posta",
     address: "Teslimat Adresi",
+    cutlery: "Servis istiyorum (çatal/bıçak)",
     note: "Sipariş Notu",
     notePlaceholder: "Örn. sos ayrı olsun",
     submit: "Siparişi Gönder",
@@ -169,6 +170,7 @@ const orderTexts = {
     phone: "Phone",
     email: "Email",
     address: "Delivery Address",
+    cutlery: "Please include cutlery",
     note: "Order Note",
     notePlaceholder: "e.g. sauce on the side",
     submit: "Place Order",
@@ -202,6 +204,7 @@ const orderTexts = {
     phone: "Телефон",
     email: "Эл. почта",
     address: "Адрес доставки",
+    cutlery: "Нужны приборы",
     note: "Комментарий",
     notePlaceholder: "Напр. соус отдельно",
     submit: "Отправить заказ",
@@ -527,6 +530,7 @@ export default function MenuPage() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [orderNote, setOrderNote] = useState("");
+  const [cutleryRequested, setCutleryRequested] = useState(false);
   const [website, setWebsite] = useState("");
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
@@ -1010,6 +1014,7 @@ export default function MenuPage() {
           language,
           deliveryZoneId,
           note: orderNote,
+          cutleryRequested,
           website,
           items: cart.map((row) => ({
             menuItemId: row.item.id,
@@ -1039,6 +1044,7 @@ export default function MenuPage() {
       setDeliveryZoneId(null);
       setQuote(null);
       setOrderNote("");
+      setCutleryRequested(false);
       setCheckoutOpen(false);
       setCartOpen(false);
     } catch (error) {
@@ -1590,6 +1596,16 @@ export default function MenuPage() {
                       className="w-full resize-none rounded-2xl border border-black/10 bg-white px-4 py-3.5 outline-none focus:border-[#6e1f12]/50"
                     />
                   )}
+
+                  <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#6e1f12]/15 bg-[#6e1f12]/5 px-4 py-3 text-sm font-semibold text-[#6e1f12]">
+                    <input
+                      type="checkbox"
+                      checked={cutleryRequested}
+                      onChange={(event) => setCutleryRequested(event.target.checked)}
+                      className="h-5 w-5 accent-[#6e1f12]"
+                    />
+                    {orderTexts[language].cutlery}
+                  </label>
 
                   <textarea
                     value={orderNote}
