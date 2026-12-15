@@ -1,5 +1,6 @@
 "use client";
 
+import type { MouseEvent } from "react";
 import Price from "./Price";
 
 type ProductRowProps = {
@@ -11,7 +12,7 @@ type ProductRowProps = {
   plantBased?: boolean;
   price: number | null;
   open: boolean;
-  onToggle: () => void;
+  onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
 };
 
 const BRAND_FONT =
@@ -33,7 +34,9 @@ export default function ProductRow({
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      className="flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-[#6e1f12]/[0.025] md:gap-4 md:px-7 md:py-5"
+      className={`flex w-full items-start gap-3 px-5 py-4 text-left transition md:gap-4 md:px-7 md:py-5 ${
+        open ? "bg-[#f5eee5]" : "hover:bg-[#6e1f12]/[0.025]"
+      }`}
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-4">
@@ -84,7 +87,9 @@ export default function ProductRow({
 
       <span
         aria-hidden="true"
-        className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#6e1f12]/15 text-lg text-[#6e1f12]"
+        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-lg ${
+          open ? "border-[#6e1f12] bg-[#6e1f12] text-white" : "border-[#6e1f12]/15 text-[#6e1f12]"
+        }`}
       >
         {open ? "−" : "+"}
       </span>
