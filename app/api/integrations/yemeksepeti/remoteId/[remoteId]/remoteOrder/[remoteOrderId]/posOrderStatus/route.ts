@@ -86,6 +86,20 @@ export async function PUT(
     );
   }
 
+  if (body.status === "ORDER_PICKED_UP") {
+    const { error } = await supabaseAdmin.from("pos_orders")
+      .update({ pos_stage: "on_the_way", external_status: "picked_up" })
+      .eq("id", orderId)
+      .eq("source", "yemeksepeti")
+      .eq("status", "open")
+      .in("pos_stage", ["new", "accepted", "preparing", "ready", "on_the_way"]);
+    if (error) {
+      console.error("YS teslim alma bildirimi kaydedilemedi", { remoteOrderId, error });
+      return NextResponse.json({ reason: "INTERNAL_SERVICE_ERROR" }, { status: 500 });
+    }
+    return new Response(null, { status: 200, headers: { "Cache-Control": "no-store" } });
+  }
+
   if (body.status !== "ORDER_CANCELLED") {
     // Acknowledge supported notification endpoint while leaving unhandled events unchanged.
     console.info("YS status callback alındı; değişiklik uygulanmadı", {
