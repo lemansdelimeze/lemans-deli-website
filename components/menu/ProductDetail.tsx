@@ -32,7 +32,7 @@ export default function ProductDetail({
   );
 
   return (
-    <div className="border-t border-[#6e1f12]/10 bg-[#fbf8f2] px-5 py-5 md:px-7 md:py-7">
+    <div className="border-t border-[#6e1f12]/10 bg-[#f5eee5] px-5 py-5 md:px-7 md:py-7">
       <div
         className={
           imageUrl
