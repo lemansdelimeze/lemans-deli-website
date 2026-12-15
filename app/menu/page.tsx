@@ -504,11 +504,19 @@ function normalizeSpicyLevel(value: number | null) {
   return Math.max(0, Math.min(value ?? 0, 3));
 }
 
+function scrollToMenuHeading(heading: HTMLElement | null) {
+  if (!heading) return;
+  const headerHeight = document.getElementById("menu-sticky-header")?.getBoundingClientRect().height ?? 0;
+  const top = window.scrollY + heading.getBoundingClientRect().top - headerHeight - 16;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion ? "auto" : "smooth" });
+}
+
 export default function MenuPage() {
   const { language, setLanguage } = useLanguage();
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
-  const mobileProductsRef = useRef<HTMLElement>(null);
+  const mobileProductsRef = useRef<HTMLHeadingElement>(null);
 
   const [openCategoryId, setOpenCategoryId] =
     useState<number | null>(null);
@@ -1088,7 +1096,7 @@ export default function MenuPage() {
 
   return (
     <main className="min-h-screen bg-[#f4efe5] text-[#292821]">
-      <header className="sticky top-0 z-40 border-b border-[#6e1f12]/15 bg-[#f4efe5]/95 px-4 py-4 backdrop-blur md:px-8">
+      <header id="menu-sticky-header" className="sticky top-0 z-40 border-b border-[#6e1f12]/15 bg-[#f4efe5]/95 px-4 py-4 backdrop-blur md:px-8">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <a
             href="/home"
@@ -1223,11 +1231,7 @@ export default function MenuPage() {
                         setOpenCategoryId(category.id);
                         setOpenProductId(null);
                         requestAnimationFrame(() => {
-                          const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-                          mobileProductsRef.current?.scrollIntoView({
-                            behavior: reducedMotion ? "auto" : "smooth",
-                            block: "start",
-                          });
+                          scrollToMenuHeading(mobileProductsRef.current);
                         });
                       }}
                       aria-pressed={selected}
@@ -1265,10 +1269,11 @@ export default function MenuPage() {
                 if (!selectedGroup) return null;
 
                 return (
-                  <section ref={mobileProductsRef} className="mt-4 scroll-mt-4 overflow-hidden rounded-3xl border border-[#6e1f12]/12 bg-white/65 shadow-[0_8px_30px_rgba(110,31,18,0.04)]">
+                  <section className="mt-4 overflow-hidden rounded-3xl border border-[#6e1f12]/12 bg-white/65 shadow-[0_8px_30px_rgba(110,31,18,0.04)]">
                     <div className="border-b border-[#6e1f12]/10 px-5 py-4">
                       <div className="flex items-center justify-between gap-3">
                         <h2
+                          ref={mobileProductsRef}
                           className="text-xl font-bold text-[#6e1f12]"
                           style={{ fontFamily: BRAND_FONT }}
                         >
@@ -1852,11 +1857,7 @@ function CategoryProducts({
                 if (!productOpen && window.matchMedia("(max-width: 767px)").matches) {
                   requestAnimationFrame(() => {
                     if (!article) return;
-                    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-                    article.scrollIntoView({
-                      behavior: reducedMotion ? "auto" : "smooth",
-                      block: article.getBoundingClientRect().height > window.innerHeight - 32 ? "start" : "center",
-                    });
+                    scrollToMenuHeading(article.querySelector("h3"));
                   });
                 }
               }}
