@@ -12,11 +12,12 @@ export type Product = {
 };
 export type Zone = {id:number;name:string;minimum_order:number;delivery_fee:number};
 export type Line = {menu_item_id:number;product_name:string;quantity:number;portion_label:string|null;unit_price:number;line_total:number};
+export type PreorderEmailLog = { event:"customer_received"|"customer_confirmed"|"customer_cancelled"|"merchant_received";status:"sending"|"sent"|"failed";attempted_at:string;sent_at:string|null;last_error:string|null };
 export type Preorder = {
   id:string;reference:string;campaign_title:string;delivery_date:string;slot:string;customer_name:string;
   customer_phone:string;customer_email:string|null;order_type:"pickup"|"delivery";delivery_zone_name:string|null;
   address:string|null;note:string|null;items:Line[];subtotal:number;discount_percent:number;discount_amount:number;
-  delivery_fee:number;total:number;status:"pending"|"confirmed"|"cancelled"|"delivered";pos_order_id:number|null;created_at:string;
+  delivery_fee:number;total:number;status:"pending"|"confirmed"|"cancelled"|"delivered";pos_order_id:number|null;created_at:string;email_log?:PreorderEmailLog[];
 };
 export const money = (v:number) => new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY"}).format(v);
 export function publicCampaign(c: Campaign) {

@@ -4,6 +4,7 @@ import { isOpen, publicCampaign } from "@/lib/preorder";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendPosPush } from "@/lib/sendPosPush";
 import { after } from "next/server";
+import { sendNewPreorderNotifications } from "@/lib/preorder-email";
 
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const bad=(error:string,status=400)=>json({error},status);
@@ -54,6 +55,8 @@ export async function POST(request:Request) {
       return bad("SERVER_ERROR",500);
     }
     if(!data.duplicate) after(async()=>{try {await sendPosPush({title:"Yeni ön sipariş",body:data.reference+" · "+data.total+" TL",tag:"preorder-"+data.reference,url:"/pos/preorders"});} catch {console.error("Preorder push failed");}});
+    // Idempotent retries can recover missed background notifications.
+    after(async()=>{try {await sendNewPreorderNotifications(data.reference);} catch {console.error("Preorder notifications failed");}});
     return json({reference:data.reference,total:data.total},201);
   } catch(error) {return bad(error instanceof SyntaxError?"INVALID_ORDER":"SERVER_ERROR",error instanceof SyntaxError?400:500);}
 }
