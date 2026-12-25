@@ -1,7 +1,8 @@
 "use client";
 import { useCallback,useEffect,useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { money,production,type Campaign,type Product,type Preorder } from "@/lib/preorder";
+import { money,production,type Campaign,type Product,type Preorder,type PreorderEmailLog } from "@/lib/preorder";
+import { currentCustomerEvent,type EmailState } from "@/lib/preorder-email-content";
 
 const field="w-full rounded-xl border border-[#6e1f12]/20 bg-white px-3 py-2 text-sm";
 const button="rounded-xl border border-[#6e1f12]/20 bg-white px-4 py-2 text-sm font-bold text-[#641e2c] disabled:opacity-40";
@@ -18,11 +19,19 @@ function productionAmount(portion:string,qty:number){
   const grams=m[2].toLowerCase()==="kg"?n*1000:n;
   return grams>=1000?(grams/1000).toLocaleString("tr-TR")+" kg":grams.toLocaleString("tr-TR")+" g";
 }
+function emailLabel(log:PreorderEmailLog|undefined) {
+  if(!log)return "Gönderim kaydı yok";
+  if(log.status==="sent")return "E-posta servisine iletildi";
+  if(log.status==="failed")return "Gönderilemedi"+(log.last_error?" ("+log.last_error+")":"");
+  return "Gönderiliyor / yeniden deneyin";
+}
+const emailMessage:Record<EmailState,string>={sent:"E-posta servisine iletildi.",already_sent:"Bu e-posta daha önce servise iletilmiş.",failed:"E-posta gönderilemedi. Tekrar deneyin.",sending:"E-posta işleniyor; biraz sonra yenileyin.",no_email:"Müşteri e-posta adresi yok. Telefonla iletişime geçin.",not_applicable:"Bu sipariş durumunda e-posta gönderilmiyor."};
 type Tab="orders"|"settings"|"production";
 export default function PosPreorders(){
   const [tab,setTab]=useState<Tab>("orders"),[c,setC]=useState<Campaign|null>(null),[products,setProducts]=useState<Product[]>([]),[orders,setOrders]=useState<Preorder[]>([]);
   const [slots,setSlots]=useState(""),[date,setDate]=useState(""),[status,setStatus]=useState("all"),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[dirty,setDirty]=useState(false);
   const [payment,setPayment]=useState<Record<string,string>>({});
+  const [emailLogAvailable,setEmailLogAvailable]=useState(true);
   const request=useCallback(async (body?:unknown)=>{
     const {data:{session}}=await supabase.auth.getSession();
     const r=await fetch("/api/pos/preorders",{method:body?"POST":"GET",cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(session?.access_token||"")},...(body?{body:JSON.stringify(body)}:{})});
@@ -31,7 +40,7 @@ export default function PosPreorders(){
     return data;
   },[]);
   const load=useCallback(async()=>{
-    try{const d=await request();setC(d.campaign);setProducts(d.products);setOrders(d.orders);setSlots(d.campaign.slots.join("\n"));setDate(previous=>previous||d.campaign.delivery_date);setDirty(false);setError("");}
+    try{const d=await request();setC(d.campaign);setProducts(d.products);setOrders(d.orders);setEmailLogAvailable(d.emailLogAvailable!==false);setSlots(d.campaign.slots.join("\n"));setDate(previous=>previous||d.campaign.delivery_date);setDirty(false);setError("");}
     catch(e){setError(e instanceof Error?e.message:"Veriler yüklenemedi.");}finally{setLoading(false);}
   },[request]);
   useEffect(()=>{void Promise.resolve().then(load);},[load]);
@@ -49,8 +58,25 @@ export default function PosPreorders(){
     if(action==="cancel"&&!window.confirm(o.reference+" iptal edilsin mi?"))return;
     if(action==="deliver"&&!window.confirm(o.reference+" teslim edildi ve "+money(o.total)+" tahsil edildi mi? POS satışı kapatılacak."))return;
     setBusy(true);setMessage("");setError("");
-    try{await request({action,id:o.id,payment:payment[o.id]||"cash"});await load();setMessage(action==="deliver"?"Teslimat POS satışına işlendi.":"Sipariş güncellendi.");}
+    try{
+      const result=await request({action,id:o.id,payment:payment[o.id]||"cash"});await load();
+      const prefix=action==="deliver"?"Teslimat POS satışına işlendi.":"Sipariş güncellendi.";
+      const emailStatus=result.emailStatus as EmailState|undefined;
+      if(emailStatus==="failed")setError(prefix+" "+emailMessage.failed);
+      else setMessage(prefix+(emailStatus?" "+emailMessage[emailStatus]:""));
+    }
     catch(e){setError(e instanceof Error?e.message:"İşlem başarısız.");}finally{setBusy(false);}
+  }
+  async function notify(o:Preorder,audience:"customer"|"merchant"){
+    if(busy||dirty)return;
+    setBusy(true);setMessage("");setError("");
+    try{
+      const result=await request({action:"email",id:o.id,audience});
+      await load();
+      const state=result.emailStatus as EmailState;
+      if(state==="failed")setError(emailMessage.failed);
+      else setMessage(emailMessage[state]||"E-posta durumu kontrol edildi.");
+    }catch(e){setError(e instanceof Error?e.message:"E-posta gönderilemedi.");}finally{setBusy(false);}
   }
   function toggleProduct(id:number){if(c)patch("product_ids",c.product_ids.includes(id)?c.product_ids.filter(x=>x!==id):[...c.product_ids,id]);}
   const dateOrders=orders.filter(o=>o.delivery_date===date), visible=dateOrders.filter(o=>status==="all"||o.status===status), produced=production(dateOrders);
@@ -97,6 +123,18 @@ export default function PosPreorders(){
           {o.address&&<p className="mt-1 text-sm">{o.delivery_zone_name}: {o.address}</p>}{o.note&&<p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm">{o.note}</p>}
           <div className="my-3 border-y border-black/10 py-2">{o.items.map((item,i)=><div key={i} className="flex justify-between gap-2 text-sm"><span>{item.quantity} × {item.product_name} {item.portion_label&&"("+item.portion_label+")"}</span><span>{money(item.line_total)}</span></div>)}</div>
           <div className="space-y-1 text-sm"><div className="flex justify-between"><span>Ürün tutarı</span><span>{money(o.subtotal)}</span></div><div className="flex justify-between text-green-800"><span>İndirim (%{o.discount_percent})</span><span>−{money(o.discount_amount)}</span></div><div className="flex justify-between"><span>Teslimat</span><span>{money(o.delivery_fee)}</span></div><div className="flex justify-between text-lg font-bold"><span>Tahsilat</span><span>{money(o.total)}</span></div></div>
+          <div className="mt-4 rounded-xl border border-[#6e1f12]/10 bg-[#f4efe5]/50 p-3 text-xs">
+            <p className="mb-2 font-bold text-[#641e2c]">E-posta bildirimleri</p>
+            {!emailLogAvailable&&<p className="text-red-700">E-posta kayıtları yüklenemedi. Kurulumu kontrol edin.</p>}
+            {currentCustomerEvent(o.status)&&<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span>Müşteri ({o.status==="pending"?"Alındı":o.status==="confirmed"?"Onay":"İptal"}): {o.customer_email?emailLabel(o.email_log?.find(l=>l.event===currentCustomerEvent(o.status))):"E-posta adresi yok"}</span>
+              {o.customer_email&&o.email_log?.find(l=>l.event===currentCustomerEvent(o.status))?.status!=="sent"&&<button className={button} disabled={busy||dirty} onClick={()=>void notify(o,"customer")}>{o.status==="confirmed"?"Onay e-postasını gönder":o.status==="cancelled"?"İptal e-postasını gönder":"Alındı e-postasını gönder"}</button>}
+            </div>}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>İşletme (yeni sipariş): {emailLabel(o.email_log?.find(l=>l.event==="merchant_received"))}</span>
+              {(o.status==="pending"||o.status==="confirmed")&&o.email_log?.find(l=>l.event==="merchant_received")?.status!=="sent"&&<button className={button} disabled={busy||dirty} onClick={()=>void notify(o,"merchant")}>İşletmeye bildir</button>}
+            </div>
+          </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {o.status==="pending"&&<button className={primary} disabled={busy||dirty} onClick={()=>void transition(o,"confirm")}>Onayla</button>}
             {(o.status==="pending"||o.status==="confirmed")&&<button className={button} disabled={busy||dirty} onClick={()=>void transition(o,"cancel")}>İptal et</button>}

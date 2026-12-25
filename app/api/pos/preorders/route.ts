@@ -3,6 +3,7 @@ import { staffForPrint } from "@/lib/pos/printJobs";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { campaign, products } from "@/lib/preorder-server";
 import type { Campaign } from "@/lib/preorder";
+import { sendCurrentPreorderNotification } from "@/lib/preorder-email";
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 async function authorized(request:NextRequest) {
   const auth=await staffForPrint(request);
@@ -15,7 +16,16 @@ export async function GET(request:NextRequest) {
   try {
     const [c,p,orders]=await Promise.all([campaign(),products(),supabaseAdmin.from("preorders").select("id,reference,campaign_title,delivery_date,slot,customer_name,customer_phone,customer_email,order_type,delivery_zone_name,address,note,items,subtotal,discount_percent,discount_amount,delivery_fee,total,status,pos_order_id,created_at").order("created_at",{ascending:false}).limit(1000)]);
     if(orders.error) throw orders.error;
-    return json({campaign:c,products:p,orders:orders.data});
+    // Keep POS usable even if the optional email migration has not been applied.
+    const list=orders.data??[];
+    const logs: {preorder_id:string;event:string;status:string;attempted_at:string;sent_at:string|null;last_error:string|null}[]=[];
+    let emailLogAvailable=true;
+    for(let i=0;i<list.length;i+=100){
+      const result=await supabaseAdmin.from("preorder_email_log").select("preorder_id,event,status,attempted_at,sent_at,last_error").in("preorder_id",list.slice(i,i+100).map(o=>o.id));
+      if(result.error) {emailLogAvailable=false;break;}
+      logs.push(...(result.data??[]));
+    }
+    return json({campaign:c,products:p,orders:list.map(o=>({...o,email_log:emailLogAvailable?logs.filter(l=>l.preorder_id===o.id):undefined})),emailLogAvailable});
   } catch {return json({error:"Ön sipariş verileri yüklenemedi. SQL kurulumunu kontrol edin."},500);}
 }
 function validDate(s:unknown):s is string {
@@ -48,7 +58,12 @@ export async function POST(request:NextRequest) {
       if(!data) return json({error:"Kampanya başka bir oturumda değiştirildi. Yenileyin."},409);
       return json({campaign:data});
     }
-    if(!["confirm","cancel","deliver"].includes(body.action)||typeof body.id!=="string"||!/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(body.id)) return json({error:"Geçersiz işlem."},400);
+    if(!["confirm","cancel","deliver","email"].includes(body.action)||typeof body.id!=="string"||!/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(body.id)) return json({error:"Geçersiz işlem."},400);
+    if(body.action==="email"){
+      if(body.audience!=="customer"&&body.audience!=="merchant")return json({error:"Geçersiz alıcı."},400);
+      const emailStatus=await sendCurrentPreorderNotification(body.id,body.audience);
+      return json({ok:true,emailStatus});
+    }
     const {data,error}=await supabaseAdmin.rpc("transition_preorder",{p_id:body.id,p_action:body.action,p_payment:body.payment??null});
     if(error) {
       const messages:Record<string,string>={ORDER_NOT_FOUND:"Sipariş bulunamadı.",INVALID_STATUS:"Sipariş durumu değişmiş. Yenileyin.",TOO_EARLY:"Teslim tarihinden önce satış kapatılamaz.",INVALID_PAYMENT:"Tahsilat yöntemini seçin."};
@@ -56,6 +71,12 @@ export async function POST(request:NextRequest) {
       console.error("Preorder transition failed",error.code);
       return json({error:"İşlem tamamlanamadı; POS ve stok kaydı oluşmadı. Tekrar deneyin."},500);
     }
-    return json({ok:true,posOrderId:data});
+    let emailStatus;
+    if(body.action==="confirm"||body.action==="cancel"){
+      // Transition has committed. A notification failure cannot undo it.
+      try{emailStatus=await sendCurrentPreorderNotification(body.id,"customer");}
+      catch{emailStatus="failed";}
+    }
+    return json({ok:true,posOrderId:data,emailStatus});
   } catch {return json({error:"İşlem başarısız oldu."},500);}
 }

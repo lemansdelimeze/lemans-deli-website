@@ -27,3 +27,11 @@
 - Telefon/WhatsApp siparişi personel tarafından aynı müşteri formuna girilebilir. Form, kampanya süresi ve minimumlarına uyar. Müşteri iletişim/onay ve fiş/fatura işlemleri mevcut operasyonla manuel yapılır.
 - Satış teslimatta ve tahsilat seçilince kapatılır. Yazar kasa fişi ve e-fatura/e-arşiv işlemleri mevcut kapanan adisyonlar üzerinden yürütülür; yeni otomatik fatura tetiklenmez.
 - Acil durdurma: POS kampanya ayarlarından Yayında kutusunu kaldırın. SQL tablosunu silmeyin; sipariş geçmişi korunur.
+
+## E-posta bildirimleri
+
+- Var olan ön sipariş migration'ından sonra **`preorder-email-migration.sql`** dosyasını Supabase SQL Editor'de çalıştırın. Bu migration mevcut kampanya, ürünler veya siparişleri değiştirmez.
+- Mevcut `RESEND_API_KEY` ve doğrulanmış `no-reply@lemansdeli.com` göndericisi kullanılır. İşletme bildirimi varsayılan olarak mevcut iletişim adresi `info@lemansdeli.com` adresine gider. Başka bir işletme posta kutusu için sunucuda `PREORDER_NOTIFICATION_EMAIL` ayarlanabilir.
+- Yeni talep: müşteri e-posta yazdıysa, henüz onaylanmadığı açıkça belirtilen alındı e-postası; ayrıca işletmeye yeni ön sipariş bildirimi. Onay ve iptal: müşteriye güncel durum e-postası (TR/EN/RU).
+- POS sipariş kartında her bildirimin gönderim kaydı gösterilir. Daha önce gönderilmemiş mevcut onaylı siparişlerde **Onay e-postasını gönder** ve **İşletmeye bildir** düğmeleri kullanılabilir. Başarısız gönderimler buradan yeniden denenebilir. Resend'in kabulü, alıcının gelen kutusuna ulaştığının garantisi değildir.
+- Bildirim hatası siparişi iptal etmez/geri almaz. Ayrı e-posta tablosu ve sağlayıcı idempotency anahtarı tekrarlı normal gönderimleri engeller. E-posta adresi müşteri formunda isteğe bağlı kalır; adres verilmediyse telefonla iletişim sürer. Otomatik cron yeniden gönderimi yoktur.
