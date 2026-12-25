@@ -1,5 +1,7 @@
 "use client";
 
+import PreorderBanner from "./PreorderBanner";
+
 import Header from "./Header";
 import Gallery from "./Gallery";
 import { useLanguage } from "./LanguageContext";
@@ -344,6 +346,7 @@ const selections = [
         <div className="relative mx-auto grid min-h-[calc(100vh-96px)] max-w-[1600px] lg:min-h-[calc(100vh-118px)] lg:grid-cols-[0.9fr_1.1fr]">
           <div className="relative z-10 flex items-center px-6 py-20 sm:px-10 lg:px-16 xl:px-24">
             <div className="max-w-xl text-[#fff6ea]">
+              <PreorderBanner />
               <p className="mb-6 text-xs uppercase tracking-[0.38em] text-[#e7b69c] sm:text-sm">
                 {text.eyebrow}
               </p>

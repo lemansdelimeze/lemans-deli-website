@@ -1842,6 +1842,7 @@ await loadData();
               <a href="#pos-products" className="rounded-xl bg-[#6e1f12] px-4 py-2 text-sm font-semibold text-white">🔎 Ürün Bul</a>
               <button type="button" onClick={() => startNonTable("Paket")} className="rounded-xl border bg-white px-4 py-2 text-sm font-semibold">📦 Yeni Paket</button>
               <button type="button" onClick={() => startNonTable("Gel-Al")} className="rounded-xl border bg-white px-4 py-2 text-sm font-semibold">🛍 Yeni Gel-Al</button>
+              <a href="/pos/preorders" className="rounded-xl border border-[#6e1f12] bg-[#6e1f12] px-4 py-2 text-sm font-semibold !text-white">Ön Siparişler</a>
               <a href="/pos/orders" className="rounded-xl border bg-white px-4 py-2 text-sm font-semibold">Kapanan Adisyonlar</a>
               <a href="/pos/report" className="rounded-xl border bg-white px-4 py-2 text-sm font-semibold">Raporlar</a>
               <a href="/pos/stock" className="rounded-xl border bg-white px-4 py-2 text-sm font-semibold">Stok</a>

@@ -1,5 +1,7 @@
 "use client";
 
+import PreorderBanner from "@/components/PreorderBanner";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import MemberPanelComponent from "../../components/MemberPanel";
@@ -1150,6 +1152,7 @@ export default function MenuPage() {
       </header>
 
       <div className="mx-auto max-w-5xl px-4 py-8 md:px-8 md:py-12">
+        <PreorderBanner />
         <div className="mb-6 flex justify-center sm:hidden">
           <a
             href="/home"

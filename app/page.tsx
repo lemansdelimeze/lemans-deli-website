@@ -1,5 +1,7 @@
 "use client";
 
+import PreorderBanner from "@/components/PreorderBanner";
+
 import { useEffect, useState } from "react";
 import HomeContent from "../components/HomeContent";
 import {
@@ -107,6 +109,7 @@ export default function RootPage() {
             </div>
 
             <div className="space-y-3">
+              <PreorderBanner />
               <a
                 href="/menu"
                 className="flex min-h-[58px] w-full items-center justify-center rounded-2xl bg-[#922800] px-6 py-4 text-center text-[15px] font-bold tracking-[0.04em] !text-white transition hover:bg-[#a9360d]"
